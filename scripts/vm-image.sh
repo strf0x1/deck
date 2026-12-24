@@ -82,6 +82,8 @@ cp "$scratch/deck-egress" "$scratch/rootfs/usr/local/bin/deck-egress"
 chmod 755 "$scratch/rootfs/usr/local/bin/deck-egress"
 cp "$deck_src/scripts/vm-shutdown-probe.sh" "$scratch/rootfs/usr/local/bin/deck-shutdown-probe"
 chmod 755 "$scratch/rootfs/usr/local/bin/deck-shutdown-probe"
+cp "$deck_src/scripts/vm-unmount.sh" "$scratch/rootfs/usr/local/bin/deck-unmount"
+chmod 755 "$scratch/rootfs/usr/local/bin/deck-unmount"
 cat > "$scratch/rootfs/usr/local/bin/deck-guest" <<'GUEST'
 #!/bin/sh
 # deck's guest entry: provision the workspace once, prepare the checkout for
@@ -243,7 +245,8 @@ shutdown_marker=${DECK_SHUTDOWN_MARKER:-}
 unset DECK_SHUTDOWN_MARKER
 /usr/local/bin/deck-egress --acp --vsock "2:${port}" \
   -- /bin/sh -c "exec ${DECK_AGENT} ${DECK_ARGS}"
-if sync && umount /root/.construct && mount -o remount,ro /; then
+# What the agent left running would keep the disks busy, so it ends first.
+if /usr/local/bin/deck-unmount; then
   [ -n "$shutdown_marker" ] && echo "DECK_UNMOUNT_CONFIRMED:$shutdown_marker"
 fi
 /bin/busybox poweroff -f || true
