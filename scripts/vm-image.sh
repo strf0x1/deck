@@ -248,9 +248,12 @@ unset DECK_SHUTDOWN_MARKER
 # What the agent left running would keep the disks busy, so it ends first.
 if /usr/local/bin/deck-unmount; then
   [ -n "$shutdown_marker" ] && echo "DECK_UNMOUNT_CONFIRMED:$shutdown_marker"
+  # Some kernels cannot power off and halt instead; the unmount is still
+  # clean, so record that before asking the kernel to stop.
+  [ -n "$shutdown_marker" ] && echo "DECK_HALT_CONFIRMED:$shutdown_marker"
 fi
-/bin/busybox poweroff -f || true
 if [ -w /proc/sysrq-trigger ]; then echo o > /proc/sysrq-trigger; fi
+/bin/busybox poweroff -f || true
 sleep 5
 echo 'deck-guest: poweroff failed' >&2
 exit 1
