@@ -12,6 +12,7 @@
 //! own environment is not inherited by the children, and one publish runs at
 //! a time, because they share the scratch repository.
 
+use crate::github::bundle::Bundle;
 use crate::github::policy::{Policy, branch_name};
 use crate::github::problem::{Kind, Problem};
 use std::os::unix::process::CommandExt as _;
@@ -30,6 +31,8 @@ const SCRATCH: &str = "scratch";
 /// the scratch repository. Outside `refs/heads/`, so no branch is implied.
 const REMOTE_REF: &str = "refs/deck/remote";
 const INCOMING_REF: &str = "refs/deck/incoming";
+/// The base branch, when a first publish builds on it.
+const BASE_REF: &str = "refs/deck/base";
 
 /// One published commit and what the remote now says after it landed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -162,12 +165,19 @@ impl Publisher {
         // prerequisites and the ancestry check below find their objects even
         // when the branch was last pushed by something other than this
         // scratch repository.
-        if let Remote::At(_) = remote {
-            self.fetch(self.remote_url(), &format!("+{reference}:{REMOTE_REF}"))?;
+        match remote {
+            Remote::At(_) => self.fetch(self.remote_url(), &format!("+{reference}:{REMOTE_REF}"))?,
+            // A branch's first bundle builds on the base instead, so it does
+            // not carry the repository's whole history. One that names no
+            // prerequisite needs no base, which a new repository may not have.
+            Remote::Absent if builds_on_something(bytes) => {
+                self.fetch(self.remote_url(), &format!("+refs/heads/{}:{BASE_REF}", self.policy.base()))?;
+            }
+            Remote::Absent => {}
         }
         // The bundle's one allowed ref lands on a ref this module owns, so the
         // commit under test is exactly what this fetch brought in.
-        // A bundle git cannot fetch (a prerequisite the branch does not have)
+        // A bundle git cannot fetch (a prerequisite GitHub does not have there)
         // is the agent's to rebuild, not an outage.
         self.fetch(&bundle, &format!("+{reference}:{INCOMING_REF}"))
             .map_err(|problem| Problem::invalid(format!("the bundle cannot be fetched: {}", problem.message)))?;
@@ -381,6 +391,11 @@ impl Publisher {
             }
         }
     }
+}
+
+/// Whether the bundle leaves out history it expects the host to have.
+fn builds_on_something(bytes: &[u8]) -> bool {
+    Bundle::parse(bytes).is_ok_and(|bundle| !bundle.prerequisites.is_empty())
 }
 
 /// A child's stderr as a message the agent reads. A credential echo is the one

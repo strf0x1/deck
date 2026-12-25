@@ -1989,6 +1989,50 @@ fn an_incremental_bundle_publishes_from_a_fresh_scratch_repository() {
     assert_eq!(String::from_utf8_lossy(&count.stdout).trim(), "2");
 }
 
+/// A repository with more history than a bundle may carry: the first publish
+/// sends only what the base does not have.
+#[test]
+fn a_first_publish_builds_on_the_base_however_long_its_history() {
+    let (dir, remote) = bare("gh-first");
+    let git = |at: &Path, args: &[&str]| {
+        let out = Command::new("git")
+            .args(["-c", "user.name=deck", "-c", "user.email=d@e", "-c", "commit.gpgsign=false", "-C"])
+            .arg(at)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        out.stdout
+    };
+    let work = dir.join("work");
+    std::fs::create_dir_all(&work).unwrap();
+    git(&work, &["init", "--quiet", "-b", "main"]);
+    std::fs::write(work.join("large.bin"), noise(17 * 1024 * 1024)).unwrap();
+    git(&work, &["add", "."]);
+    git(&work, &["commit", "--quiet", "-m", "base"]);
+    git(&work, &["push", "--quiet", &url(&remote), "main"]);
+    git(&work, &["switch", "--quiet", "-c", "deck/t-1"]);
+    git(&work, &["commit", "--quiet", "--allow-empty", "-m", "new"]);
+    let bytes = git(&work, &["bundle", "create", "--quiet", "-", "^main", "refs/heads/deck/t-1"]);
+    assert!(bytes.len() < 1024 * 1024, "only the new commit: {}", bytes.len());
+    let (api, _, _) = api(|_| "{}".into());
+    let gateway =
+        with_github("gh-first-gw", &api, &url(&remote), Some((&agreement("gh-first-queue"), "t-1")), Some("t"));
+    let github = gateway.ready.github.clone().unwrap();
+    let response = publish(&github, "deck/t-1", &bytes);
+    assert!(response.starts_with("HTTP/1.1 200 OK") && response.contains("\"created\":true"), "{response}");
+    assert_eq!(git(&remote, &["rev-parse", "deck/t-1"]), git(&work, &["rev-parse", "HEAD"]));
+    assert_eq!(git(&remote, &["rev-parse", "main"]), git(&work, &["rev-parse", "main"]), "the base is only read");
+    // Commits GitHub does not have on the base are not taken on trust.
+    git(&work, &["push", "--quiet", &url(&remote), ":deck/t-1"]);
+    git(&work, &["commit", "--quiet", "--allow-empty", "-m", "newer"]);
+    let unknown = git(&work, &["bundle", "create", "--quiet", "-", "^HEAD~1", "refs/heads/deck/t-1"]);
+    let gateway =
+        with_github("gh-first-gw2", &api, &url(&remote), Some((&agreement("gh-first-queue2"), "t-1")), Some("t"));
+    let response = publish(&gateway.ready.github.clone().unwrap(), "deck/t-1", &unknown);
+    assert!(response.starts_with("HTTP/1.1 400") && response.contains("deck_bad_request"), "{response}");
+}
+
 #[test]
 fn a_publish_reports_its_branch_and_commit_to_the_task_record() {
     let (dir, remote) = bare("gh-report");

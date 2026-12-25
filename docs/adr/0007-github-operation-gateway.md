@@ -91,7 +91,11 @@ Ref rules:
   refuses any other header line, a bundle whose refs are not that one, or one
   that carries more than one ref. The host fetches the remote tip into its
   scratch repository first, so prerequisites and the ancestry check resolve
-  however the branch was last pushed, and publishes run one at a time. Work moves between guest and
+  however the branch was last pushed, and publishes run one at a time. A
+  branch that does not exist yet has no tip, so its first bundle may name
+  commits of the base branch instead, and the host fetches the base: without
+  that, a first publish carried the repository's whole history and one longer
+  than the bound could never publish. Work moves between guest and
   host as git objects, so no filesystem is shared and no protocol frame has to
   be invented for one commit.
 - **Merge authority is GitHub's.** Nothing here can merge. GitHub's protected
