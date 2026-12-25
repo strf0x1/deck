@@ -282,6 +282,7 @@ impl Backend for Vm {
         let config = vmm::Config {
             task: task.id.clone(),
             data: self.data.clone(),
+            run: crate::record::Store::open(&self.data)?.run_identity(&task.id)?,
             lock_fd: fd,
             disk: self.disk(&task.id),
             journal: self.journal(&task.id),
@@ -404,7 +405,11 @@ impl Backend for Vm {
             }
         };
         let _ = startup.join();
-        if identity.holder.pid != pid || identity.holder.socket != socket {
+        if identity.holder.pid != pid
+            || identity.holder.socket != socket
+            || identity.run.is_none()
+            || !identity.compatible_with_recorded_run(&self.data, &task.id).unwrap_or(false)
+        {
             let _ = child.kill();
             let _ = child.wait();
             bail!(
@@ -456,7 +461,8 @@ impl Backend for Vm {
     fn adopt(&mut self, task: &Task, exited: Exited) -> Result<Option<Box<dyn Instance>>> {
         let holder = task.holder.as_ref().context("running task has no VMM holder")?;
         match exchange(holder, &Request::Identify, WAIT)? {
-            Reply::Identity(identity) if identity.holder == *holder => {}
+            Reply::Identity(identity)
+                if identity.holder == *holder && identity.compatible_with_recorded_run(&self.data, &task.id)? => {}
             _ => bail!("task {}: VMM identity did not match its record", task.id),
         }
         let done = Arc::new(AtomicBool::new(false));

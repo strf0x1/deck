@@ -73,7 +73,14 @@ impl Backend for Detached {
             let _ = ready.send(startup);
         });
         let identity = match result.recv_timeout(STARTUP) {
-            Ok(Ok(identity)) if identity.holder.pid == pid && identity.holder.socket == socket => identity,
+            Ok(Ok(identity))
+                if identity.holder.pid == pid
+                    && identity.holder.socket == socket
+                    && identity.run.is_some()
+                    && identity.compatible_with_recorded_run(&self.data, &task.id).unwrap_or(false) =>
+            {
+                identity
+            }
             outcome => {
                 let _ = child.kill();
                 let _ = child.wait();
@@ -103,7 +110,7 @@ impl Backend for Detached {
         }
         if let Some(holder) = &task.holder {
             reconcile::wait_for_group(holder.pid)?;
-            cleanup(&self.data, &task.id, &Identity { holder: holder.clone(), agent: task.pid });
+            cleanup(&self.data, &task.id, &Identity { holder: holder.clone(), agent: task.pid, run: None });
         }
         Ok(())
     }
@@ -111,7 +118,13 @@ impl Backend for Detached {
     fn adopt(&mut self, task: &Task, exited: Exited) -> Result<Option<Box<dyn Instance>>> {
         let holder = task.holder.as_ref().context("running task has no detached holder")?;
         let identity = match exchange(holder, &Request::Identify, WAIT)? {
-            Reply::Identity(identity) if identity.holder == *holder && identity.agent == task.pid => identity,
+            Reply::Identity(identity)
+                if identity.holder == *holder
+                    && identity.agent == task.pid
+                    && identity.compatible_with_recorded_run(&self.data, &task.id)? =>
+            {
+                identity
+            }
             _ => bail!("task {}: holder identity did not match its record", task.id),
         };
         Ok(Some(Box::new(Proxy::watch(self.data.clone(), task.id.clone(), identity, exited))))

@@ -77,6 +77,7 @@ fn fast() -> Settings {
     Settings {
         hold: Duration::from_secs(2),
         pending: Duration::from_millis(80),
+        keep: Duration::from_millis(80),
         once: Duration::from_millis(200),
         timed: super::TIMED,
         task: super::TASK,
@@ -84,12 +85,13 @@ fn fast() -> Settings {
 }
 
 /// Tests that are not about expiry must not lose their item to a slow runner.
-/// Five minutes is production; five seconds is plenty for a test, and the
+/// Production waits for the user; five seconds is plenty for a test, and the
 /// 80 ms `fast` window stays reserved for the expiry test.
 fn steady() -> Settings {
     Settings {
         hold: Duration::from_secs(2),
         pending: Duration::from_secs(5),
+        keep: Duration::from_secs(5),
         once: Duration::from_millis(200),
         timed: super::TIMED,
         task: super::TASK,
@@ -168,6 +170,29 @@ fn pending_requests_dedupe_and_expire() {
     // post-expiry retention window that `pending()` would enforce.
     assert_eq!(boundary.decide(&first.id, Decision::Task).unwrap().state, State::Expired);
     assert!(boundary.pending("t").unwrap().is_empty());
+    fs::remove_dir_all(dir).unwrap();
+}
+
+/// A user who stepped away still finds the question, and what they answered is
+/// forgotten soon after rather than kept as long as a question would be.
+#[test]
+fn a_question_waits_for_the_user_but_a_settled_one_is_forgotten() {
+    let dir = scratch("patient");
+    let settings = Settings { keep: Duration::from_millis(80), once: Duration::from_millis(1), ..Settings::default() };
+    let boundary = Boundary::with_settings(&dir, settings).unwrap();
+    let [allowed, denied, withdrawn, open] =
+        ["a", "b", "c", "d"].map(|model| boundary.submit(incoming("t", "/w", model)).unwrap());
+    let day = 24 * 60 * 60 * 1000;
+    assert!(open.expires_ms > now_ms() + 30 * day, "nobody has to answer within minutes");
+    boundary.decide(&allowed.id, Decision::Once).unwrap();
+    boundary.decide(&denied.id, Decision::Deny).unwrap();
+    boundary.withdraw("t", &withdrawn.id).unwrap();
+    assert_eq!(boundary.status("t", &denied.id).unwrap().unwrap().state, State::Denied, "a late reader is answered");
+    std::thread::sleep(Duration::from_millis(120));
+    for settled in [&allowed, &denied, &withdrawn] {
+        assert!(boundary.status("t", &settled.id).unwrap().is_none(), "{:?}", settled.destination);
+    }
+    assert_eq!(boundary.pending("t").unwrap().iter().map(|item| &item.id).collect::<Vec<_>>(), [&open.id]);
     fs::remove_dir_all(dir).unwrap();
 }
 

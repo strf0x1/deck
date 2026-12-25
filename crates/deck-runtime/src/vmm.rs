@@ -41,6 +41,8 @@ use std::time::{Duration, Instant};
 pub struct Config {
     pub task: String,
     pub data: PathBuf,
+    #[serde(default)]
+    pub run: Option<crate::recovery::RunIdentity>,
     /// The liveness lock, inherited through exec from the launcher.
     pub lock_fd: i32,
     /// Root filesystem disk, writable, relaxed flush on macOS.
@@ -372,7 +374,11 @@ fn serve(
         Some(acp),
     )?;
     HolderAcp::connect(lines, relay.writer());
-    let identity = Identity { holder: Holder { pid: std::process::id(), socket: config.socket.clone() }, agent: None };
+    let identity = Identity {
+        holder: Holder { pid: std::process::id(), socket: config.socket.clone() },
+        agent: None,
+        run: config.run.clone(),
+    };
     READY.store(true, Ordering::Release);
     report(Ok(identity))?;
     eprintln!("vmm: relay ready at {} ms", started.elapsed().as_millis());
@@ -600,8 +606,11 @@ fn request(
     let line = wire::read(&mut BufReader::new(socket.try_clone()?))?.context("empty VMM request")?;
     match serde_json::from_slice::<Request>(&line)? {
         Request::Identify => {
-            let identity =
-                Identity { holder: Holder { pid: std::process::id(), socket: config.socket.clone() }, agent: None };
+            let identity = Identity {
+                holder: Holder { pid: std::process::id(), socket: config.socket.clone() },
+                agent: None,
+                run: config.run.clone(),
+            };
             let reply: std::result::Result<Reply, String> = Ok(Reply::Identity(identity));
             let _ = wire::write(&mut socket, &reply);
         }

@@ -596,6 +596,29 @@ fn a_stop_while_the_holder_is_exiting_waits_for_it_instead_of_failing() {
 }
 
 #[test]
+fn adoption_refuses_a_holder_from_a_different_recorded_run() {
+    let (mut daemon, client) = Daemon::new("run-identity");
+    let task = client.run(daemon.spec(&["cat"])).unwrap().task;
+    let holder = task.holder.as_ref().unwrap().pid;
+    let path = daemon.data.join("tasks").join(&task.id).join("run.json");
+    let original = std::fs::read(&path).unwrap();
+    daemon.child.kill().unwrap();
+    daemon.wait_exit();
+    drop(client);
+
+    let changed = serde_json::json!({"task": task.id, "run": "another-run"});
+    std::fs::write(&path, serde_json::to_vec(&changed).unwrap()).unwrap();
+    daemon.child = Daemon::spawn(&daemon.data, daemon.credentials.as_deref());
+    assert!(!daemon.wait_exit().success(), "a different run must not be adopted");
+    assert!(running(holder), "refusing adoption must not stop the old holder");
+
+    std::fs::write(&path, original).unwrap();
+    let client = daemon.restart();
+    assert_eq!(client.task(&task.id).unwrap().holder.unwrap().pid, holder);
+    client.stop(&task.id).unwrap();
+}
+
+#[test]
 fn adoption_does_not_attach_or_interrupt_an_existing_acp_stream() {
     let (mut daemon, client) = Daemon::new("live-stream");
     let run = client.run(daemon.spec(&["cat"])).unwrap();
@@ -2339,6 +2362,7 @@ fn retry_and_review_cannot_race_a_delivery_in_progress() {
     let (daemon, client) = Daemon::new("recovery-inflight");
     let fake = deck_runtime::daemon_client::sibling_binary("deck-fake-agent").unwrap();
     let log = daemon.data.join("fake-prompts.jsonl");
+    let gate = daemon.data.join("start-agent");
     let task = client
         .run(daemon.spec(&[
             "env",
@@ -2346,8 +2370,9 @@ fn retry_and_review_cannot_race_a_delivery_in_progress() {
             &format!("DECK_FAKE_PROMPT_LOG={}", log.display()),
             "sh",
             "-c",
-            "sleep 2; exec \"$@\"",
+            "gate=$1; shift; while [ ! -e \"$gate\" ]; do sleep 0.02; done; exec \"$@\"",
             "sh",
+            gate.to_str().unwrap(),
             fake.to_str().unwrap(),
         ]))
         .unwrap()
@@ -2375,6 +2400,7 @@ fn retry_and_review_cannot_race_a_delivery_in_progress() {
     let attempted = client.retry_recovery(&task.id, "question").unwrap();
     assert!(matches!(attempted.delivery, Delivery::Sending { .. }));
     assert!(client.review_recovery(&task.id, "question").is_err());
+    std::fs::write(gate, b"go").unwrap();
     let delivered = answer.join().unwrap();
     assert!(matches!(delivered.delivery, Delivery::Delivered { .. }));
     assert_eq!(std::fs::read_to_string(log).unwrap().lines().count(), 1);

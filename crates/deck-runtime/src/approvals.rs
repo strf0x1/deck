@@ -126,6 +126,7 @@ impl Boundary {
             // Keep the waiter count for the decision reply: it tells a window
             // whether the agent is already learning this through its own wait.
             item.state = State::Denied;
+            item.expires_ms = now;
             self.notify(&mut inner, &item);
             inner.items.insert(id.to_owned(), item.clone());
             self.wake.notify_all();
@@ -136,6 +137,7 @@ impl Boundary {
         }
         let grant_expires_ms = self.remember(&mut inner, &item, scope, now)?;
         item.state = State::Allowed(scope);
+        item.expires_ms = now;
         item.grant_expires_ms = grant_expires_ms;
         self.notify(&mut inner, &item);
         inner.items.insert(id.to_owned(), item.clone());
@@ -229,6 +231,7 @@ impl Boundary {
         }
         let mut item = item;
         item.state = State::Withdrawn;
+        item.expires_ms = now_ms();
         item.waiters = 0;
         self.notify(&mut inner, &item);
         inner.items.insert(id.to_owned(), item.clone());
@@ -305,9 +308,9 @@ impl Boundary {
             grants.retain(|grant| grant.expires_ms.is_none_or(|expires| expires > now));
             true
         });
-        // Keep a decided item long enough to answer a late status request,
-        // then forget it; pending items are never dropped before expiry.
-        let keep = millis(self.settings.pending);
+        // Keep a settled item long enough to answer a late status request,
+        // then forget it. Settling set its expiry to that moment.
+        let keep = millis(self.settings.keep);
         inner.items.retain(|id, item| {
             inner.holds.contains_key(id) || item.state.pending() || item.expires_ms.saturating_add(keep) > now
         });

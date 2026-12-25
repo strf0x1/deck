@@ -627,7 +627,7 @@ window (20 s by default) for the decision: Allow continues the same request
 or tunnel, so `cargo fetch` simply succeeds after the click. Deny, expiry of
 the hold, or no attached window returns `403` with a JSON body such as
 `{"error":"deck_boundary_denied","approval_id":"…","retryable":true}` and an
-`X-Deck-Approval` header; the item stays pending until its own expiry and a
+`X-Deck-Approval` header; the item stays pending until it is settled and a
 later decision applies to the next attempt. The hold is bounded so a socket
 never waits on a human indefinitely, and it is per request, so a slow
 decision cannot stall unrelated traffic.
@@ -656,8 +656,12 @@ Model access for the task's selected provider and model is authorized by the
 task's own model choice, so a first turn does not fail merely because a model
 gateway exists; switching model or provider asks.
 
-Pending items are deduplicated within a short window and expire (five minutes
-by default). A late decision reports `expired`; the guest may retry. Pending
+Pending items are deduplicated and wait for the user: one leaves when it is
+decided, when the agent withdraws it, or when its task stops, and not because
+time passed. (Amended 2026-12-25. They expired after five minutes, so a user
+who had stepped away came back to an agent that had given up and spent many
+requests looking for a way around.) `expired` stays a state an agent must
+accept. A settled item answers late status reads for five minutes. Pending
 items are ephemeral across a `deckd` restart: the in-flight request already
 failed, and the guest's retry creates a fresh item. Saved rules, timed grants
 and task grants are persisted. A timed grant retains its original deadline
@@ -731,7 +735,8 @@ as such, not proof of which process asked.
 agent's choice rather than forced on it — a casual lookup can be dropped, a
 build that needs the crate can wait:
 
-- `boundary_wait(id, timeout_s?)` — blocks until a decision or the timeout;
+- `boundary_wait(id, timeout_s?)` — blocks until a decision, or until the
+  timeout when the agent names one;
   returns `allowed` (with scope), `denied`, `expired`, `withdrawn` or
   `timeout`. ACP `session/cancel` interrupts it like any tool.
 - `boundary_status(id)` — the same answer at once, for an agent that keeps
@@ -890,8 +895,8 @@ The implementation is not done until these have tests where practical.
    that removes a destination closes matching open tunnels. Neither restarts
    the VM.
 4. Stop/destroy terminates every tunnel, grant and gateway with the task.
-5. Closing Deck leaves saved rules and task grants until expiry and lets
-   pending items time out; it never grants.
+5. Closing Deck leaves saved rules and task grants until expiry and leaves
+   pending items for the next window; it never grants.
 
 **Retry**
 
@@ -903,7 +908,8 @@ The implementation is not done until these have tests where practical.
    retry through; a second retry prompts again.
 3. A held request does not delay other requests on the same port.
 4. Allow for task lets matching requests through until stop or expiry.
-5. An expired approval is a denial; a later retry creates a new item.
+5. A pending item is still decidable hours later; one that was withdrawn, or
+   lost with a `deckd` restart, is asked for again by a later retry.
 6. A retried shell script is not replayed by Deck; side effects may repeat
    and the transcript shows both attempts.
 7. Several concurrent held requests may share a card. One Once decision

@@ -9,8 +9,12 @@ use std::time::Duration;
 
 /// How long a pending item waits for a decision while a window is attached.
 pub const HOLD: Duration = Duration::from_secs(20);
-/// How long a pending item stays decidable before it expires.
-pub const PENDING: Duration = Duration::from_secs(5 * 60);
+/// How long a pending item stays decidable. A year stands for "until the user
+/// comes back": an item leaves when it is decided, withdrawn, or its task stops
+/// (ADR 0004 §5). It stays a time because the item's record carries one.
+pub const PENDING: Duration = Duration::from_secs(365 * 24 * 60 * 60);
+/// How long a settled item still answers an agent that asks late.
+pub const KEEP: Duration = Duration::from_secs(5 * 60);
 /// How long an allow-once grant may be used by a retry.
 pub const ONCE: Duration = Duration::from_secs(60);
 /// How long an allow-for-five-minutes grant lives.
@@ -304,6 +308,7 @@ pub(super) fn github_repository(destination: &str) -> &str {
 pub struct Settings {
     pub hold: Duration,
     pub pending: Duration,
+    pub keep: Duration,
     pub once: Duration,
     pub timed: Duration,
     pub task: Duration,
@@ -311,6 +316,6 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { hold: HOLD, pending: PENDING, once: ONCE, timed: TIMED, task: TASK }
+        Self { hold: HOLD, pending: PENDING, keep: KEEP, once: ONCE, timed: TIMED, task: TASK }
     }
 }

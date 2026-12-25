@@ -1,0 +1,428 @@
+<title>Session Organization Dossier</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column (~860px) with wide figures that scroll inside their own box.
+   Palette: cool graphite neutrals (Deck's dark glass), one teal accent for "Deck", and one hue per subject. */
+:root{
+  --bg:#f3f5f7; --panel:#ffffff; --panel2:#eaeef2; --fg:#16202a; --muted:#566371; --line:#d3dae1;
+  --accent:#0b7d78; --accent-soft:#d6efed; --warn:#a15c07; --warn-soft:#f8e8cc;
+  --c-codex:#2f64d8; --c-claude:#c2570c; --c-t3:#7b48c9; --c-opencode:#1c8a4a; --c-zed:#b8307a; --c-amp:#0a86a8; --c-deck:#0b7d78;
+  --font-ui:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1418; --panel:#171e24; --panel2:#1e272f; --fg:#e6ebf0; --muted:#97a4b1; --line:#2c3743;
+  --accent:#3cc4bb; --accent-soft:#143532; --warn:#e5a74c; --warn-soft:#3a2c12;
+  --c-codex:#6e9bff; --c-claude:#f0873f; --c-t3:#b08af0; --c-opencode:#4fd083; --c-zed:#ee70b0; --c-amp:#4cc3e3; --c-deck:#3cc4bb;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1418; --panel:#171e24; --panel2:#1e272f; --fg:#e6ebf0; --muted:#97a4b1; --line:#2c3743;
+  --accent:#3cc4bb; --accent-soft:#143532; --warn:#e5a74c; --warn-soft:#3a2c12;
+  --c-codex:#6e9bff; --c-claude:#f0873f; --c-t3:#b08af0; --c-opencode:#4fd083; --c-zed:#ee70b0; --c-amp:#4cc3e3; --c-deck:#3cc4bb;
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.6 var(--font-ui);padding-block:40px 80px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:48px}
+h1,h2,h3{text-wrap:balance;line-height:1.2;margin:0}
+h1{font-size:clamp(28px,5vw,42px);font-weight:700;letter-spacing:-.02em}
+h2{font-size:24px;font-weight:650;letter-spacing:-.01em}
+h3{font-size:17px;font-weight:600}
+p{margin:0;max-width:68ch}
+a{color:var(--accent)}
+code,.mono{font-family:var(--font-mono);font-size:.86em}
+code{background:var(--panel2);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.eyebrow{font:500 12px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+section{display:flex;flex-direction:column;gap:18px;min-width:0}
+.lede{font-size:18px;color:var(--fg);max-width:64ch}
+.muted{color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:7px;font:500 13px/1 var(--font-ui);padding:7px 11px;border:1px solid var(--line);border-radius:999px;background:var(--panel)}
+.chip i{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.tag{display:inline-block;font:500 11px/1 var(--font-mono);padding:4px 7px;border-radius:4px;background:var(--panel2);color:var(--muted);letter-spacing:.02em;white-space:nowrap}
+.tag.src{background:var(--accent-soft);color:var(--accent)}
+.tag.docs{background:var(--panel2);color:var(--fg)}
+.tag.mem{background:var(--warn-soft);color:var(--warn)}
+.finding{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;display:flex;flex-direction:column;gap:8px}
+.findings{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.finding b{font-weight:600}
+figure{margin:0;display:flex;flex-direction:column;gap:10px;min-width:0}
+.fig{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;overflow-x:auto}
+.fig svg{display:block;min-width:640px;width:100%;height:auto}
+figcaption{font-size:14px;color:var(--muted);max-width:72ch}
+svg text{font-family:var(--font-ui);font-size:12px;fill:var(--fg)}
+svg .m{fill:var(--muted)}
+svg .mono{font-family:var(--font-mono);font-size:11px}
+svg .b{font-weight:600}
+svg .box{fill:var(--panel2);stroke:var(--line)}
+svg .ln{stroke:var(--fg);fill:none;stroke-width:1.4}
+svg .dash{stroke-dasharray:5 4}
+svg .hl{stroke:var(--accent);fill:var(--accent-soft)}
+svg .c-codex{color:var(--c-codex)} svg .c-claude{color:var(--c-claude)} svg .c-t3{color:var(--c-t3)}
+svg .c-opencode{color:var(--c-opencode)} svg .c-zed{color:var(--c-zed)} svg .c-amp{color:var(--c-amp)}
+svg .rowline{stroke:var(--line);stroke-width:1}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;min-width:720px;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 12px/1.3 var(--font-mono);letter-spacing:.04em;text-transform:uppercase;color:var(--muted);background:var(--panel2)}
+tr:last-child td{border-bottom:0}
+td:first-child{font-weight:600;white-space:nowrap}
+td:first-child::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c,var(--muted));margin-right:8px}
+details{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+details+details{margin-top:-6px}
+summary{list-style:none;cursor:pointer;padding:16px 20px;display:flex;gap:14px;align-items:flex-start}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"";flex:none;width:8px;height:8px;margin-top:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s}
+details[open]>summary::before{transform:rotate(45deg)}
+summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:10px}
+.sum{display:flex;flex-direction:column;gap:5px;min-width:0}
+.sum .name{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-weight:650;font-size:17px}
+.sum .name i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.sum .claim{color:var(--muted);font-size:15px}
+.body{padding:2px 20px 20px 42px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.body ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;max-width:70ch}
+.body li::marker{color:var(--muted)}
+.cite{font-family:var(--font-mono);font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.fail{border-left:3px solid var(--warn);padding:2px 0 2px 14px;color:var(--fg);max-width:70ch}
+.fail b{color:var(--warn)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.mech{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;font-size:15px}
+.mech .k{font-weight:650}
+.mech .s{font-size:12px;color:var(--muted)}
+.qfig{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.chat{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--panel2);display:flex;flex-direction:column;gap:6px;font-size:14px}
+.chat .t{font-weight:600}
+.tags{display:flex;gap:5px;flex-wrap:wrap}
+.q{font-family:var(--font-mono);font-size:12.5px;padding:8px 10px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);overflow-wrap:anywhere}
+.q b{color:var(--accent);font-weight:500}
+ol.qs{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:12px;max-width:72ch}
+ol.qs li{padding-left:4px}
+footer{border-top:1px solid var(--line);padding-top:20px;color:var(--muted);font-size:14px;display:flex;flex-direction:column;gap:10px}
+footer p{max-width:80ch}
+@media (max-width:520px){summary{padding:14px}.body{padding-left:14px;padding-right:14px}}
+@media (prefers-reduced-motion:reduce){summary::before{transition:none}}
+</style>
+
+<main>
+<header style="display:flex;flex-direction:column;gap:16px">
+  <span class="eyebrow">Deck research · 5 Nov 2026</span>
+  <h1>How agent clients keep sessions from turning into a pile</h1>
+  <p class="lede">Source-level reading of Codex, T3 Code, opencode, Zed and Claude Code's on-disk state, docs-level for the closed editors, then a sweep of systems from medicine, law, film and mail that solved the same problem before AI existed. Ends with what Deck already has to build on.</p>
+  <div class="legend" aria-label="Subject colours">
+    <span class="chip" style="--c:var(--c-codex)"><i></i>Codex</span>
+    <span class="chip" style="--c:var(--c-claude)"><i></i>Claude Code</span>
+    <span class="chip" style="--c:var(--c-t3)"><i></i>T3 Code</span>
+    <span class="chip" style="--c:var(--c-opencode)"><i></i>opencode</span>
+    <span class="chip" style="--c:var(--c-zed)"><i></i>Zed</span>
+    <span class="chip" style="--c:var(--c-amp)"><i></i>Amp</span>
+    <span class="chip" style="--c:var(--c-deck)"><i></i>Deck today</span>
+  </div>
+  <div class="legend">
+    <span class="tag src">source read</span><span class="tag docs">docs / observed</span><span class="tag mem">background knowledge, unchecked</span>
+    <span class="muted" style="font-size:13px">Every claim below carries one of these. Weak evidence is said to be weak.</span>
+  </div>
+</header>
+
+<section>
+  <h2>What the research found</h2>
+  <div class="findings">
+    <div class="finding"><b>Most clients sort by recency and stop.</b><p>Codex's picker loads 25 per page and defaults to an exact-directory filter. opencode's TUI shows 50, its home screen 64. Claude Code deletes transcripts after 30 days by default. Older sessions fall off because the list is the only structure.</p></div>
+    <div class="finding"><b>T3 Code is the one that separates two questions.</b><p>"What is the agent doing right now" (approval, working, failed) is one axis. "Am I finished with this" (pinned, active, snoozed, settled) is another. Settling can be automatic when the linked PR merges.</p></div>
+    <div class="finding"><b>The PR is the strongest cross-session key.</b><p>Claude Code, T3 Code and Cursor's cloud agents all hang chats on a PR or branch. None of the products I read documents a lookup like "everything about PR #72" that also catches review and planning chats.</p></div>
+    <div class="finding"><b>Nobody models work that spans two repos.</b><p>Zed groups a multi-folder workspace under one key, which is the nearest thing. No product has a feature or contract entity that two projects share. Deck has the ingredient: a versioned contract repo.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Which layers does each product actually have?</h2>
+  <figure>
+    <div class="fig">
+    <svg viewBox="0 0 740 300" role="img" aria-label="Matrix of six products against seven organizing layers. T3 Code covers the most layers. No product covers cross-repo grouping fully; Zed partially. Only Amp and T3 Code have free-form labels.">
+      <defs>
+        <g id="d-full"><circle r="8" fill="currentColor"/></g>
+        <g id="d-half"><circle r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M0,-8 A8,8 0 0 1 0,8 Z" fill="currentColor"/></g>
+        <g id="d-none"><circle r="8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2.5 3" opacity=".45"/></g>
+      </defs>
+      <g class="m" text-anchor="middle">
+        <text x="200" y="36">Project</text><text x="280" y="36">Branch</text><text x="360" y="36">Lineage</text>
+        <text x="440" y="36">Done</text><text x="520" y="36">PR link</text><text x="600" y="36">Labels</text><text x="680" y="36">Cross-repo</text>
+      </g>
+      <line class="rowline" x1="20" y1="52" x2="720" y2="52"/>
+      <g class="c-codex"><text x="20" y="82" class="b" style="fill:currentColor">Codex</text>
+        <use href="#d-full" x="200" y="78"/><use href="#d-half" x="280" y="78"/><use href="#d-half" x="360" y="78"/><use href="#d-none" x="440" y="78"/><use href="#d-none" x="520" y="78"/><use href="#d-none" x="600" y="78"/><use href="#d-none" x="680" y="78"/></g>
+      <g class="c-claude"><text x="20" y="118" class="b" style="fill:currentColor">Claude Code</text>
+        <use href="#d-full" x="200" y="114"/><use href="#d-full" x="280" y="114"/><use href="#d-half" x="360" y="114"/><use href="#d-half" x="440" y="114"/><use href="#d-full" x="520" y="114"/><use href="#d-none" x="600" y="114"/><use href="#d-none" x="680" y="114"/></g>
+      <g class="c-t3"><text x="20" y="154" class="b" style="fill:currentColor">T3 Code</text>
+        <use href="#d-full" x="200" y="150"/><use href="#d-full" x="280" y="150"/><use href="#d-full" x="360" y="150"/><use href="#d-full" x="440" y="150"/><use href="#d-full" x="520" y="150"/><use href="#d-half" x="600" y="150"/><use href="#d-none" x="680" y="150"/></g>
+      <g class="c-opencode"><text x="20" y="190" class="b" style="fill:currentColor">opencode</text>
+        <use href="#d-full" x="200" y="186"/><use href="#d-half" x="280" y="186"/><use href="#d-full" x="360" y="186"/><use href="#d-half" x="440" y="186"/><use href="#d-none" x="520" y="186"/><use href="#d-none" x="600" y="186"/><use href="#d-none" x="680" y="186"/></g>
+      <g class="c-zed"><text x="20" y="226" class="b" style="fill:currentColor">Zed</text>
+        <use href="#d-full" x="200" y="222"/><use href="#d-full" x="280" y="222"/><use href="#d-none" x="360" y="222"/><use href="#d-none" x="440" y="222"/><use href="#d-none" x="520" y="222"/><use href="#d-none" x="600" y="222"/><use href="#d-half" x="680" y="222"/></g>
+      <g class="c-amp"><text x="20" y="262" class="b" style="fill:currentColor">Amp (docs)</text>
+        <use href="#d-full" x="200" y="258"/><use href="#d-none" x="280" y="258"/><use href="#d-full" x="360" y="258"/><use href="#d-none" x="440" y="258"/><use href="#d-half" x="520" y="258"/><use href="#d-full" x="600" y="258"/><use href="#d-none" x="680" y="258"/></g>
+      <g class="m" font-size="11"><use href="#d-full" x="20" y="288" class="m"/><text x="34" y="292">documented, works as a grouping or filter</text>
+        <use href="#d-half" x="290" y="288" class="m"/><text x="304" y="292">recorded or partial</text>
+        <use href="#d-none" x="430" y="288" class="m"/><text x="444" y="292">none found</text></g>
+    </svg>
+    </div>
+    <figcaption>Each dot is a mechanism I found in source or documentation, not a feature rating. Codex's lineage is half because <code>forked_from_id</code> is stored but the picker never shows it. T3's labels are half because <code>tags[]</code> exists on the thread record and I did not trace a UI for it. Amp's row is docs-level. The empty right-hand column is the gap.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>The same facts as a table</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Subject</th><th>Group key</th><th>"Done" is</th><th>Related chats are</th><th>Old chats reached by</th></tr></thead>
+    <tbody>
+      <tr style="--c:var(--c-codex)"><td>Codex</td><td>Git common dir (worktrees roll up); exact cwd in the picker by default</td><td>Archive only; live status in Command Center</td><td>Fork and parent ids stored, not shown in the picker</td><td>Substring search over loaded pages, up to a 10,000-file scan cap</td></tr>
+      <tr style="--c:var(--c-claude)"><td>Claude Code</td><td>cwd folder; branch and worktree filters in the CLI picker</td><td>Derived from process and PR state, or a model-written summary status</td><td>Forks are flat rows; Desktop shows child sessions under the parent</td><td>Scope toggles, <code>--from-pr</code>, pasted PR URL in search</td></tr>
+      <tr style="--c:var(--c-t3)"><td>T3 Code</td><td>Repository identity, so several checkouts of one remote share a folder</td><td>Explicit "settled" bucket, user-set or automatic</td><td>Typed lineage: parent, root, fork, subagent, side chat</td><td>Collapsed settled shelf with counts; search ranks title, branch, PR first</td></tr>
+      <tr style="--c:var(--c-opencode)"><td>opencode</td><td>Project id derived from the git root commit</td><td>No flag; <code>idle_outcome</code> plus <code>time_viewed</code>, then archive</td><td><code>parent_id</code> for subagents, <code>fork_session_id</code> for forks</td><td>Bounded lists, title-only <code>LIKE</code> search on the server</td></tr>
+      <tr style="--c:var(--c-zed)"><td>Zed</td><td>Set of main-worktree paths, so multi-folder workspaces group</td><td>Archive only</td><td>Subagent threads excluded from the sidebar</td><td>Archive view with search and date buckets</td></tr>
+      <tr style="--c:var(--c-amp)"><td>Amp</td><td>Project, with a 72-hour idle fold</td><td>Snooze or archive; no done state</td><td>Parent/child, handoff, <code>@T-…</code> references</td><td>Labels (<code>label:name</code>), saved activity filters, CLI search</td></tr>
+    </tbody></table></div>
+</section>
+
+<section>
+  <h2>Subject by subject</h2>
+  <p class="muted">Each section opens on the claim that was surprising.</p>
+
+  <details style="--c:var(--c-t3)" open>
+    <summary><div class="sum"><div class="name"><i></i>T3 Code <span class="tag src">source read · 5c004fd</span></div>
+      <div class="claim">Done is its own axis, a side chat is a hidden child, and activity never reorders the list.</div></div></summary>
+    <div class="body">
+      <ul>
+        <li><b>Thread record</b> carries placement (<code>projectId</code>, <code>branch</code>, <code>worktreePath</code>, <code>pullRequests[]</code>), lineage (<code>parentThreadId</code>, <code>rootThreadId</code>, <code>relationshipToParent</code>, <code>sideChat</code>) and state (<code>archivedAt</code>, <code>settledOverride</code>, <code>snoozedUntil</code>, <code>pinnedAt</code>, fractional order keys, <code>tags[]</code>). <span class="cite">packages/contracts/src/orchestrationV2.ts:444-527</span></li>
+        <li><b>Sections</b> resolve with precedence snoozed, settled, pinned, active. Run status is a separate resolver where "needs you" outranks "working". <span class="cite">apps/web/src/components/Sidebar.logic.ts:174-187, 816-895</span></li>
+        <li><b>Auto-settle</b> fires when the linked PR merges or closes, or after N idle days (docs say 3, clamped to 1-90). It is blocked by pending approvals, active runs, queued turns or a snooze. Un-settling sets an override that stops auto-settle until new activity. <span class="cite">apps/server/src/orchestration-v2/ThreadSettlementService.ts:81-232</span></li>
+        <li><b>Old chats</b> live in a collapsible settled shelf. Snapshots can omit them and return per-project counts, paged in on demand. <span class="cite">apps/web/src/state/olderSettledShelf.ts</span></li>
+        <li><b>Order</b> only changes when you drag or change state. The docs say so outright. <span class="cite">docs/user/thread-sidebar.md:113-115</span></li>
+      </ul>
+      <figure>
+        <div class="fig">
+        <svg viewBox="0 0 760 300" role="img" aria-label="A feature thread forks two ways. A side chat is hidden from the sidebar and merges back. A plain fork is listed and shares the same checkout.">
+          <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+          <rect class="box" x="20" y="100" width="190" height="100" rx="8"/>
+          <text x="34" y="124" class="b">Feature thread F</text>
+          <text x="34" y="146" class="m mono">branch feat/x</text>
+          <text x="34" y="162" class="m mono">worktreePath, PR linked</text>
+          <text x="34" y="178" class="m mono">root = F</text>
+          <rect class="hl" x="330" y="24" width="220" height="86" rx="8"/>
+          <text x="344" y="48" class="b">Side chat S</text>
+          <text x="344" y="68" class="m mono">sideChat: true</text>
+          <text x="344" y="84" class="m mono">no sidebar row</text>
+          <text x="344" y="100" class="m mono">F's summary handed in</text>
+          <rect class="box" x="330" y="190" width="220" height="86" rx="8"/>
+          <text x="344" y="214" class="b">Fork S′</text>
+          <text x="344" y="234" class="m mono">listed row, same root</text>
+          <text x="344" y="250" class="m mono">own pin, snooze, settle</text>
+          <text x="344" y="266" class="m mono">same branch + worktree</text>
+          <g class="ln" style="color:var(--fg)"><path d="M210,128 C260,128 280,67 326,67" marker-end="url(#a1)"/><path d="M210,172 C260,172 280,233 326,233" marker-end="url(#a1)"/>
+          <path class="dash" d="M440,112 C440,150 150,150 120,98" marker-end="url(#a1)"/></g>
+          <text x="236" y="84" class="m" transform="rotate(-24 236 84)">thread.fork + sideChat</text>
+          <text x="238" y="206" class="m" transform="rotate(24 238 206)">thread.fork</text>
+          <text x="330" y="146" class="m">merge_back</text>
+          <text x="590" y="64" class="m">Reached only from F's header</text>
+          <text x="590" y="80" class="m">or by search. Titles are auto.</text>
+          <text x="590" y="236" class="m">Two threads, one checkout.</text>
+          <text x="590" y="252" class="m">No isolation unless the user</text>
+          <text x="590" y="268" class="m">starts a new worktree.</text>
+        </svg>
+        </div>
+        <figcaption>Worked example traced through <code>ThreadForkService.plan</code> (ThreadForkService.ts:76-175) and <code>isListedThreadLineage</code> (orchestrationV2.ts:163). The side chat records a <code>merge_back</code> context transfer so the result can return to F.</figcaption>
+      </figure>
+      <div class="fail"><b>Failure modes.</b> Hidden side chats are easy to lose once F's header panel is closed. The docs say pinning does not stop auto-settle, but <code>isAutoSettlementCandidate</code> returns false for pinned threads (ThreadSettlementService.ts:151). I did not run it to see which is right. T3 Chat, the hosted product, is closed and I found nothing documenting folders or projects there.</div>
+    </div>
+  </details>
+
+  <details style="--c:var(--c-codex)">
+    <summary><div class="sum"><div class="name"><i></i>Codex <span class="tag src">source read · 5589742</span></div>
+      <div class="claim">The store already has projects, user sections, pins and fork links. The picker uses almost none of it.</div></div></summary>
+    <div class="body">
+      <ul>
+        <li>Each thread is an append-only JSONL rollout under <code>~/.codex/sessions/YYYY/MM/DD/</code>. A rebuildable SQLite index adds recency, pin, section, project id, name, archived flag and read receipts. <span class="cite">rollout/src/recorder.rs:1723; state/migrations 0039-0062</span></li>
+        <li>The first line of a rollout records cwd, <code>forked_from_id</code>, <code>parent_thread_id</code> and a git block with branch, SHA and origin. <span class="cite">protocol/src/protocol.rs:3451</span></li>
+        <li><code>codex resume</code> pages 25 at a time, scoped to the exact cwd by default, with toggles for repo and all. Search is substring over loaded rows only. <span class="cite">tui/src/resume_picker.rs:100, 1282; rollout/src/list.rs:145</span></li>
+        <li>The Command Center groups by project, directory, status or model, with "Needs you / Working / Ready / Inactive" and a pinned section. Project is the git common dir, so worktrees roll up. <span class="cite">tui/src/app/agents_overview*.rs</span></li>
+        <li>Titles are a user name, else the first message, else a small model's title capped at 36 characters.</li>
+      </ul>
+      <div class="fail"><b>Failure modes.</b> Exact-cwd default hides sibling worktrees and subdirectories. Forks look identical in the picker. No search over transcript text or branch names. Done means archive. Several of these store-level features are marked experimental on <code>main</code>, and I could not verify that the closed desktop app uses them. The desktop app maps one chat to one worktree and keeps the 15 most recent (docs only).</div>
+    </div>
+  </details>
+
+  <details style="--c:var(--c-claude)">
+    <summary><div class="sum"><div class="name"><i></i>Claude Code <span class="tag docs">docs and on-disk observation, closed source</span></div>
+      <div class="claim">Three disjoint session lists, and <code>--from-pr</code> only finds sessions that ran <code>gh pr create</code>.</div></div></summary>
+    <div class="body">
+      <ul>
+        <li>Transcripts are JSONL under <code>~/.claude/projects/&lt;cwd-slug&gt;/</code>. Metadata is appended records inside the transcript (<code>custom-title</code>, <code>pr-link</code>, <code>last-prompt</code>), latest wins. One transcript had 64-79 re-appended title records. No tags seen.</li>
+        <li>The desktop app keeps a separate sidecar with <code>title</code>, <code>isArchived</code>, <code>prs[]</code>, <code>gitAnchors</code> and a <code>postTurnSummary.status_category</code> of completed or review_ready. Locally, 12 of 42 sessions were archived and 13 had PRs.</li>
+        <li>CLI picker defaults to the current worktree. <kbd>Ctrl+W</kbd> widens to all worktrees, <kbd>Ctrl+A</kbd> to all projects, <kbd>Ctrl+B</kbd> filters to the current branch. Pasting a PR URL into search works.</li>
+        <li><code>claude agents</code> is the one status-grouped view: Pinned, Ready for review, Needs input, Working, Completed.</li>
+        <li>Default retention is 30 days. <code>-p</code>, SDK and <code>/loop</code> sessions never appear in the picker.</li>
+      </ul>
+      <div class="fail"><b>Worked example, PR #72.</b> <code>claude --from-pr 72</code> returns sessions where Claude created or worked the PR. Review and planning chats are orphaned. Branch filter only matches the branch checked out at the time. Auto titles come from the first prompt and drift. Desktop auto-archives after merge, and I found no documented PR filter.</div>
+      <p class="muted" style="font-size:14px">Could not verify: picker page size, desktop pinned/sections/completed/unread storage (visible only as strings in browser local storage), where child-session nesting is stored. No leaked or decompiled sources were used.</p>
+    </div>
+  </details>
+
+  <details style="--c:var(--c-opencode)">
+    <summary><div class="sum"><div class="name"><i></i>opencode <span class="tag src">source read · 286beb0</span></div>
+      <div class="claim">A minimal model: project from the git root commit, two kinds of child link, and bounded lists on purpose.</div></div></summary>
+    <div class="body">
+      <ul>
+        <li>Project id comes from <code>git rev-list --max-parents=0 HEAD</code>, so a clone keeps its id across paths. <span class="cite">packages/core/src/git.ts:292</span></li>
+        <li>Session rows carry <code>parent_id</code> (subagent), <code>fork_session_id</code> with <code>fork_boundary</code>, <code>time_viewed</code>, <code>time_archived</code> and <code>idle_outcome</code>. <span class="cite">packages/core/src/session/sql.ts:30-100</span></li>
+        <li>TUI lists 50 roots (<code>parentID: null</code>), home shows 64 with Today/Yesterday/Older. A code comment says older history is reached by server-backed search. Search is title-only. <span class="cite">dialog-session-list.tsx:60-79; home/sessions/index.ts:5-8; store.ts:155</span></li>
+        <li>"Finished and unseen" could be derived from <code>idle_outcome</code> and <code>time_viewed</code>, but I found no sidebar code that does.</li>
+      </ul>
+      <div class="fail"><b>Open.</b> I did not trace whether forks set <code>parent_id</code>, so I cannot say whether they appear as top-level rows.</div>
+    </div>
+  </details>
+
+  <details style="--c:var(--c-zed)">
+    <summary><div class="sum"><div class="name"><i></i>Zed <span class="tag src">source read · 4a6121b</span></div>
+      <div class="claim">The only native cross-repo grouping: a set of worktree paths is the key.</div></div></summary>
+    <div class="body">
+      <ul>
+        <li><code>ProjectGroupKey</code> is a set of main-worktree paths plus a host. Linked git worktrees map to their main repo, and a multi-folder workspace gives a multi-path key. <span class="cite">crates/project/src/project.rs:6880-6925</span></li>
+        <li>Thread rows have a stable local <code>thread_id</code>, an ACP <code>session_id</code> that is null until the first message, and a <code>title_override</code> that agent updates never overwrite. <span class="cite">agent_ui/src/thread_metadata_store.rs:309-330, 1370-1461</span></li>
+        <li>Archiving the last thread on a linked worktree deletes the worktree and records commit hashes so unarchive can recreate it.</li>
+      </ul>
+    </div>
+  </details>
+
+  <details style="--c:var(--c-amp)">
+    <summary><div class="sum"><div class="name"><i></i>Amp and the closed editors <span class="tag docs">docs only</span></div>
+      <div class="claim">Amp's labels plus a thread-ID trailer on commits is the nearest thing to "find by PR".</div></div></summary>
+    <div class="body">
+      <ul>
+        <li><b>Amp.</b> Sidebar is pinned, then active grouped by project, an idle-72-hour fold, then Snoozed and Archived. Free-form labels (<code>label:name</code>), parent/child threads with cascading archive, Handoff to a fresh thread, <code>@T-…</code> references, and an <code>Amp-Thread-ID</code> commit trailer. No done state. Evidence is strong because the public manual documents threads in detail.</li>
+        <li><b>Conductor.</b> Workspace is a worktree plus branch, created from a branch, PR or issue. Multi-chat per workspace is not documented.</li>
+        <li><b>Copilot coding agent, Cursor cloud agents, Jules.</b> Task is the unit, with one branch and one PR. Cursor's Agents window groups by repo from the git remote URL, and users ask for worktree-level grouping.</li>
+        <li><b>Warp.</b> Management panel with working, blocked, completed and errored tab states. Devin, ChatGPT Projects, Windsurf Cascade: thin or weak evidence, see the open questions in the report.</li>
+        <li><b>Crystal and Claude Squad</b> (open source, both worktree-per-session). Crystal's <code>completed_unviewed</code> status is a "done and unseen" dot. Claude Squad caps at 10 instances across all repos with a flat <code>instances.json</code>.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section>
+  <h2>Six strategies, as the products actually use them</h2>
+  <div class="cols">
+    <div class="mech"><span class="k">Folder of chats</span><span>Project owns a list. Codex picker, Claude Projects, ChatGPT Projects. Breaks when the list outgrows the screen.</span></div>
+    <div class="mech"><span class="k">Worktree is the session</span><span>Conductor, Crystal, Claude Squad, Codex desktop. Strong isolation. A second chat on the same feature has no home.</span></div>
+    <div class="mech"><span class="k">Task linked to a PR</span><span>Copilot agent, Cursor cloud agents, Jules, Claude Code's PR binding. Good for retrieval, silent about chats that never opened a PR.</span></div>
+    <div class="mech"><span class="k">Thread graph</span><span>T3 lineage, opencode parents, Amp handoff and references. Keeps side work attached. Hiding children loses them.</span></div>
+    <div class="mech"><span class="k">Attention queue</span><span>Codex Command Center, <code>claude agents</code>, Warp. Answers "what needs me" and nothing about history.</span></div>
+    <div class="mech"><span class="k">Decay with parking</span><span>Amp's 72h fold and snooze, T3's settle and snooze. The only strategy that keeps the active list small on purpose.</span></div>
+  </div>
+</section>
+
+<section>
+  <h2>Outside the editor: the same problem in older clothes</h2>
+  <p>A chat is an item that belongs to several contexts, has a lifecycle, is retrieved later by facets nobody planned, and must stop asking for attention without disappearing. Mail, libraries, hospitals and courts all hit that. Two of these systems I checked in source or docs; the rest are background knowledge and should be spot-checked before they go into an ADR.</p>
+
+  <figure>
+    <div class="fig" style="overflow:visible">
+      <div class="qfig">
+        <div class="chat"><span class="t">Implement access panel</span><div class="tags"><span class="tag">pr:72</span><span class="tag">side:deck</span></div></div>
+        <div class="chat"><span class="t">Revocation ordering bug</span><div class="tags"><span class="tag">pr:72</span><span class="tag">side:construct</span><span class="tag">parked</span></div></div>
+        <div class="chat"><span class="t">Contract 1.1 review</span><div class="tags"><span class="tag">pr:72</span><span class="tag">side:construct</span></div></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px">
+        <div class="q"><b>tag:pr:72</b> → all three, finished or not</div>
+        <div class="q"><b>tag:pr:72 and tag:side:construct</b> → the bug chat and the review</div>
+        <div class="q"><b>tag:pr:72 and not tag:parked</b> → implementation and review</div>
+      </div>
+    </div>
+    <figcaption>The notmuch model applied to chats. notmuch tags new mail <code>inbox</code> and <code>unread</code>, so archiving is only removing a tag and the thread stays searchable. A thread's tag set is the union of its messages' tags, and <code>thread:{query}</code> lifts a match on any message to the whole thread. Source checked: doc/man1/notmuch-new.rst:19-20, lib/thread.cc:318-322, doc/man7/notmuch-search-terms.rst:91-103. The tags above are an illustration, not notmuch output.</figcaption>
+  </figure>
+
+  <div class="cols">
+    <div class="mech"><span class="k">Facet, not folder</span><span>A chat on both PR #72 and the construct side needs two memberships. Dewey's single shelf fails here; Ranganathan's facets and Gmail labels do not.</span><span class="s">library classification, Gmail · background</span></div>
+    <div class="mech"><span class="k">Archive removes a tag</span><span>Done is "no longer in the inbox", never a move or a delete. Taskwarrior keeps completed tasks in the database and only filters them from default views.</span><span class="s">notmuch, Taskwarrior src/Task.h:74 · source read</span></div>
+    <div class="mech"><span class="k">A hidden-until state</span><span>Taskwarrior's <code>waiting</code> status hides a task until its date without calling it done. That is a snooze with a name.</span><span class="s">Taskwarrior · source read</span></div>
+    <div class="mech"><span class="k">Branching ids encode ancestry</span><span>Luhmann's folgezettel numbering (21/3d7a) shows which note a side note grew from, by its id alone.</span><span class="s">Zettelkasten · background</span></div>
+    <div class="mech"><span class="k">Problem number as the key</span><span>In the problem-oriented medical record, every note is filed under "#3", and numbers are never reused. Titles drift, ordinals do not. Every domain I surveyed leans on a stable number.</span><span class="s">Weed, NEJM 1968 · background</span></div>
+    <div class="mech"><span class="k">Active and resolved on one list</span><span>Resolved problems stay on the list, collapsed, as the way back into their notes.</span><span class="s">POMR · background</span></div>
+    <div class="mech"><span class="k">Position encodes state</span><span>On an air-traffic strip bay, an offset strip means "look at this", and it clears when acknowledged, not when finished. The active bay is small because the shelf is.</span><span class="s">flight strips, Mackay 1999 · background</span></div>
+    <div class="mech"><span class="k">Matter number plus related-matter link</span><span>Spin-off legal work gets its own number and a back-link to its parent. A litigation hold exempts items from normal deletion, like a pin that beats auto-archive.</span><span class="s">legal practice · background</span></div>
+    <div class="mech"><span class="k">Typed edges: closes vs related</span><span><code>Closes #72</code> in a PR description closes the issue on merge, but only when the PR targets the default branch. The link is human-written text that the platform parses.</span><span class="s">GitHub docs · fetched</span></div>
+    <div class="mech"><span class="k">One contract artifact, per-side verdicts</span><span>A Pact consumer test generates one pact file; the provider replays it. Each side's status is derived against the same artifact, so it cannot be hand-set.</span><span class="s">Pact how-it-works · fetched. Broker features: background</span></div>
+    <div class="mech"><span class="k">Delta plus consolidated re-issue</span><span>Military FRAGOs change only what changed. They pile up until someone issues a consolidated order. Side chats do the same.</span><span class="s">OPORD/FRAGO · background</span></div>
+    <div class="mech"><span class="k">Triage inbox</span><span>New side threads land in a holding place and earn a spot in the tree when someone decides. Linear's model.</span><span class="s">Linear · background</span></div>
+  </div>
+  <div class="fail"><b>The shared failure.</b> The chores that keep a board small (closing, linking, naming) decay when a human has to remember them. POMR problem lists rot for this reason. Every mechanism that survived makes the chore a by-product of something the person already does.</div>
+</section>
+
+<section>
+  <h2>What Deck already has</h2>
+  <p>Read at deck <code>98d11d4</code>, construct <code>9be0cd15</code>, sprawlcommons-acp <code>8d5a67ce</code>. A <em>project</em> in Deck today is only the task's <code>cwd</code> string. Approvals, GitHub policy and the UI all key off it.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Piece</th><th>State today</th><th>Where</th></tr></thead>
+    <tbody>
+      <tr style="--c:var(--c-deck)"><td>Task record</td><td>id, backend, spec (argv, cwd), state, pid, holder, one <code>session_id</code>. No title, project, branch, parent, tag or timestamp.</td><td>deck-runtime/lifecycle.rs:15-20, 109-125</td></tr>
+      <tr style="--c:var(--c-deck)"><td>Event log</td><td>State is the fold of <code>events.jsonl</code>. Usage and credential events already sit beside lifecycle events as accounting, not transitions.</td><td>record.rs:1-20; lifecycle.rs:67-97</td></tr>
+      <tr style="--c:var(--c-deck)"><td>Task identity</td><td><code>Runtime::run</code> reuses an idle task with the same (backend, argv, cwd), so a second simultaneous task on one project needs <code>create</code> and <code>start</code> directly.</td><td>runtime.rs:266-292</td></tr>
+      <tr style="--c:var(--c-deck)"><td>Sessions column</td><td>Placeholder lanes. Only the live one is real. Board order is in memory, flat, not persisted. Rail items Agents, Flows, Files and History are inert.</td><td>ui/panels.rs:44-80; board.rs; rail.rs</td></tr>
+      <tr style="--c:var(--c-deck)"><td>Session listing</td><td>Deck never calls <code>session/list</code>. Construct does not advertise it, though its journal browser already computes titles, turns and cwd. In VM mode that journal is on a guest disk.</td><td>deck-acp/conn.rs; construct acp/deck.rs:33-36; journal/browser.rs:12-24</td></tr>
+      <tr style="--c:var(--c-deck)"><td>Git and PR facts</td><td>Nothing on the host reads branch, dirty state or PR. The VM-only GitHub gateway knows the repo, base, a <code>deck/&lt;task id&gt;</code> branch and a <code>review</code> operation that returns PR number, draft, mergeable and checks.</td><td>ADR 0007 §1-2; deck-gateway/src/github</td></tr>
+      <tr style="--c:var(--c-deck)"><td>Isolation</td><td>The task is the isolation unit: own VM, checkout, branch, grants. ACP sessions in one guest share the tree and authority.</td><td>ADR 0001 §1; ADR 0003</td></tr>
+    </tbody></table></div>
+
+  <p>That last row decides a design question. A side chat that must not disturb the main agent's working tree is safe only as its own task, or as a read-only session with no tools. So the T3 shape, a child thread sharing the parent's worktree, would be the wrong default here.</p>
+
+  <figure>
+    <div class="fig">
+    <svg viewBox="0 0 780 420" role="img" aria-label="Proposal sketch: projects contain work items; work items contain sessions that are each a task; two work items in different projects share a contract change id; every fact is an event appended to the task or project log.">
+      <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+      <rect class="box" x="20" y="20" width="330" height="290" rx="10"/><text x="36" y="44" class="b">Project: deck</text><text x="120" y="44" class="m mono">canonical path + repo + base</text>
+      <rect class="hl" x="36" y="62" width="298" height="158" rx="8"/>
+      <text x="50" y="84" class="b">Access panel</text>
+      <rect class="box" x="50" y="94" width="62" height="20" rx="4"/><text x="58" y="108" class="mono">PR #72</text>
+      <rect class="box" x="118" y="94" width="76" height="20" rx="4"/><text x="126" y="108" class="mono">issue #70</text>
+      <rect class="box" x="200" y="94" width="120" height="20" rx="4"/><text x="208" y="108" class="mono">contract 1.1.0</text>
+      <g><rect class="box" x="50" y="126" width="270" height="24" rx="4"/><text x="60" y="142">main · implementing</text><text x="260" y="142" class="m mono">task</text>
+         <rect class="box" x="50" y="156" width="270" height="24" rx="4"/><text x="60" y="172">side · revocation ordering bug</text><text x="260" y="172" class="m mono">task</text>
+         <rect class="box" x="50" y="186" width="270" height="24" rx="4"/><text x="60" y="202">review</text><text x="260" y="202" class="m mono">task</text></g>
+      <rect class="box dash" x="36" y="234" width="298" height="60" rx="8"/><text x="50" y="256" class="b">Flaky test hunt</text><text x="50" y="274" class="m">parked · no PR</text>
+      <rect class="box" x="430" y="20" width="330" height="290" rx="10"/><text x="446" y="44" class="b">Project: construct</text>
+      <rect class="hl" x="446" y="62" width="298" height="158" rx="8"/>
+      <text x="460" y="84" class="b">Access panel, construct side</text>
+      <rect class="box" x="460" y="94" width="120" height="20" rx="4"/><text x="468" y="108" class="mono">contract 1.1.0</text>
+      <g><rect class="box" x="460" y="126" width="270" height="24" rx="4"/><text x="470" y="142">main · implementing</text><text x="670" y="142" class="m mono">task</text>
+         <rect class="box" x="460" y="156" width="270" height="24" rx="4"/><text x="470" y="172">review</text><text x="670" y="172" class="m mono">task</text></g>
+      <g class="ln dash" style="color:var(--accent)"><path d="M334,104 C380,104 400,104 446,104" marker-end="url(#a2)" stroke="var(--accent)"/></g>
+      <text x="352" y="92" class="m" style="font-size:11px">same</text><text x="352" y="124" class="m" style="font-size:11px">contract id</text>
+      <rect class="box" x="20" y="330" width="740" height="76" rx="8"/>
+      <text x="36" y="352" class="b">Facts are events, folded into state, same as lifecycle today</text>
+      <text x="36" y="374" class="mono m">Titled{task,text}  Placed{task,project,work_item}  Linked{work_item,pr:72}  Spawned{task,from,role:side}</text>
+      <text x="36" y="392" class="mono m">Settled{work_item,by:user|pr_merged}  Parked{work_item}  Archived{work_item}</text>
+    </svg>
+    </div>
+    <figcaption>A proposal assembled from this research, not a finding. Names are placeholders. The structure is: project, then a work item that carries typed links (PR, issue, contract change), then sessions in roles, each still a task with its own VM. Two work items in different projects are tied by a contract change id, which is the cross-repo layer no surveyed product has.</figcaption>
+  </figure>
+
+  <p><b>Seams in the code.</b> Each new fact is an event folded into <code>Task</code> with a defaulted field, since state is already the fold of the log (lifecycle.rs:1-7). Work item and project order can live in a project-level file beside <code>approvals/projects.json</code>. The unwired <code>+</code> button in the sessions header is the entry point for "new side chat in this work item". The inert History rail item is where settled work lands. A <code>session/list</code> or title extension has to start in the contract repo, per AGENTS.md, and a minor semver bump is enough because unknown <code>_meta</code> keys are ignored.</p>
+</section>
+
+<section>
+  <h2>Decisions this research leaves open</h2>
+  <ol class="qs">
+    <li><b>Is a work item an entity or only a label?</b> Codex's store has projects and sections as entities. Amp uses labels. T3 uses a root id. An entity gives you a place to hang the PR, the contract id and the state. Labels are cheaper and survive any rename. Facets plus one derived "work item" view is the mix the notmuch and Taskwarrior mechanisms suggest.</li>
+    <li><b>Who declares done?</b> Claude Code derives it from process and PR state. T3 lets the user settle, then adds auto-settle on PR merge or idle days, with an override that stops it. The non-AI systems all make resolved a visible state, never a deletion. Which of the three do you want Deck to start with?</li>
+    <li><b>Do side chats get a row?</b> T3 and opencode hide children and rely on the parent. Hidden children were the easiest thing to lose in both. Deck's task isolation also means a side chat is a full task, so it may deserve a row, folded under its work item.</li>
+    <li><b>Is GitHub required?</b> Every PR-based mechanism in the survey breaks for chats that never open a PR. Treat PR and issue as optional typed links, filled in by the gateway's <code>review</code> operation when it exists, and let a work item exist with none.</li>
+    <li><b>Where does the metadata live?</b> Claude Code's split between transcript records and a desktop sidecar produces three lists that disagree. Codex keeps an append-only log with a rebuildable index. Deck's events-fold already matches the second shape.</li>
+    <li><b>What is the cross-repo key?</b> The contract version in <code>CONTRACT.lock</code> is the one thing both repos already agree on. A contract change id as a facet makes "which one tied into construct's side" a query. Whether that id is the release, a change notice, or an issue in the contract repo is a decision for you.</li>
+    <li><b>How small is the active set?</b> Amp folds after 72 hours, T3 settles after about three days, a flight-strip bay holds what fits on the shelf. Pick a bound on purpose, and show a count for what is folded.</li>
+  </ol>
+</section>
+
+<footer>
+  <p><b>Sources and dates.</b> All reads on 5 Nov 2026. Source read at: openai/codex 5589742 (Apache-2.0), pingdotgg/t3code 5c004fd (MIT), anomalyco/opencode 286beb0 (MIT), zed-industries/zed 4a6121b, stravu/crystal 1e18e0b (deprecated), smtg-ai/claude-squad ce1ffb4, notmuch and Taskwarrior shallow clones (grep-level, not fully traced), deck 98d11d4, construct 9be0cd15, sprawlcommons-acp 8d5a67ce. Claude Code: code.claude.com docs, changelog 2.1.305 to 2.1.318, and structure-only inspection of local state, no conversation contents read. Closed editors: official docs and forum threads only. Fetched pages: GitHub's PR-to-issue linking doc and Pact's how-it-works page.</p>
+  <p><b>Not covered.</b> Cline, Roo and Kilo were not read. T3 Chat's hosted structure, Devin, Jules and ChatGPT Projects have weak or no evidence. The medical, air-traffic, legal, film, lab, newsroom, construction, military, Linear, Jira and Graphite items come from background knowledge.</p>
+  <p><b>Citation freshness.</b> File and line numbers are from the commits above and will drift. Several Codex store features are marked experimental on <code>main</code> and may not be in release builds. One mismatch is unresolved: T3's docs and code disagree about whether pinning blocks auto-settle.</p>
+</footer>
+</main>

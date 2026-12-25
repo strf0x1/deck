@@ -31,6 +31,19 @@ const POLL: Duration = Duration::from_millis(20);
 pub(crate) struct Identity {
     pub holder: Holder,
     pub agent: Option<u32>,
+    /// Absent for holders launched by versions predating run identities.
+    #[serde(default)]
+    pub run: Option<crate::recovery::RunIdentity>,
+}
+
+impl Identity {
+    /// Compatibility for adoption only. A legacy holder has no run proof.
+    pub(crate) fn compatible_with_recorded_run(&self, data: &Path, task: &str) -> Result<bool> {
+        match &self.run {
+            Some(run) => Ok(Store::open(data)?.run_identity(task)?.as_ref() == Some(run)),
+            None => Ok(true), // Legacy holders can still be adopted, but cannot prove a run.
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -83,6 +96,7 @@ pub fn run(data: &Path, id: &str, socket: &Path, fd: RawFd) -> Result<()> {
     let _lock = RecordLock::held(file);
     let store = Store::open(data)?;
     let task = store.observe(id)?;
+    let run = store.run_identity(id)?;
     let (exited, exit) = mpsc::channel();
     let (mut exit_signal, exit_wake) = UnixStream::pair()?;
     // A coordinator's control surface on host loopback (ADR 0011 §4): its
@@ -109,7 +123,11 @@ pub fn run(data: &Path, id: &str, socket: &Path, fd: RawFd) -> Result<()> {
             remember(
                 data,
                 id,
-                &Identity { holder: Holder { pid: std::process::id(), socket: socket.into() }, agent: Some(agent) },
+                &Identity {
+                    holder: Holder { pid: std::process::id(), socket: socket.into() },
+                    agent: Some(agent),
+                    run: run.clone(),
+                },
             )
         },
     ) {
@@ -134,7 +152,7 @@ pub fn run(data: &Path, id: &str, socket: &Path, fd: RawFd) -> Result<()> {
     let relay = Relay::tapped(socket, instance.attach()?, Some(acp.clone()))?;
     HolderAcp::connect(lines, relay.writer());
     let identity =
-        Identity { holder: Holder { pid: std::process::id(), socket: socket.into() }, agent: instance.pid() };
+        Identity { holder: Holder { pid: std::process::id(), socket: socket.into() }, agent: instance.pid(), run };
     report(Ok(identity.clone()))?;
 
     // Before Started is durable, deckd is still launching this process. If it
